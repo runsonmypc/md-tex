@@ -11,7 +11,7 @@ use mdt_markdown::{
 use mdt_math::MathScene;
 use mdt_text::{
     BaseStyle, Brush, FontRegistry, InlineBoxSpec, PaintOp, Paragraph, StyleRun, layout_cell,
-    layout_paragraph, paint_ops,
+    layout_code, layout_paragraph, paint_ops,
 };
 use parley::LayoutContext;
 
@@ -55,7 +55,7 @@ pub struct TextItem {
     pub y: f32,
     pub paragraph: Paragraph,
     pub ops: Vec<PaintOp>,
-    /// Laid out without wrapping (code); wider content scrolls in its region.
+    /// Laid out without wrapping; wider content scrolls in its region.
     pub scrolls: bool,
     /// Rendered text the user can select and copy; `None` for list markers and labels.
     pub select: Option<SelectText>,
@@ -156,9 +156,8 @@ pub enum Item {
 pub struct UnitLayout {
     pub height: f32,
     pub items: Vec<Item>,
-    /// Blocks that scroll horizontally: code, HTML blocks, display math wider than the
-    /// column, and tables (a top-level table's region may reach past the column into the
-    /// page).
+    /// Blocks that scroll horizontally: front matter, HTML blocks, display math wider
+    /// than the column, and tables (a top-level table's region may reach into the page).
     pub regions: Vec<Region>,
     /// Areas that show a message on hover: math errors, and links with their targets.
     pub hovers: Vec<Hover>,
@@ -538,7 +537,7 @@ impl Ctx<'_> {
         };
         let code = text.strip_suffix('\n').unwrap_or(text);
         let inner = (width - 2.0 * pad).max(1.0);
-        let code = layout_paragraph(self.fonts, self.lcx, code, base, &[], &[], inner);
+        let code = layout_code(self.fonts, self.lcx, code, base, &[], inner);
         let mut h = code.height + 2.0 * pad;
         let message = error.map(|e| {
             let base = BaseStyle {
@@ -865,7 +864,7 @@ impl Ctx<'_> {
                         Vec::new()
                     }
                 };
-                self.code_box(out, text, &runs, x, y, width, brush::CODE)
+                self.code_box(out, text, &runs, x, y, width, brush::CODE, true)
             }
             BlockKind::Math { latex } => {
                 let inline = fence_inline(latex, block.range.clone());
@@ -873,7 +872,7 @@ impl Ctx<'_> {
             }
             BlockKind::FrontMatter { text, .. } => {
                 let text = text.strip_suffix('\n').unwrap_or(text);
-                self.code_box(out, text, &[], x, y, width, brush::MUTED)
+                self.code_box(out, text, &[], x, y, width, brush::MUTED, false)
             }
             BlockKind::Html { text } => {
                 let base = BaseStyle {
@@ -1059,6 +1058,7 @@ impl Ctx<'_> {
         y: f32,
         width: f32,
         text_brush: Brush,
+        wrap: bool,
     ) -> f32 {
         let pad = self.z(CODE_PAD);
         let base = BaseStyle {
@@ -1068,11 +1068,23 @@ impl Ctx<'_> {
             bold: false,
             brush: text_brush,
         };
-        let first = out.items.len();
-        let paragraph =
-            layout_paragraph(self.fonts, self.lcx, text, base, runs, &[], f32::INFINITY);
+        let inner = width - 2.0 * pad;
+        let paragraph = if wrap {
+            layout_code(self.fonts, self.lcx, text, base, runs, inner.max(1.0))
+        } else {
+            layout_paragraph(self.fonts, self.lcx, text, base, runs, &[], f32::INFINITY)
+        };
         let ops = paint_ops(&paragraph.layout, self.fonts);
+        let content_w = paragraph.width;
         let h = paragraph.height + 2.0 * pad;
+        out.items.push(Item::Fill {
+            x,
+            y,
+            w: width,
+            h,
+            brush: brush::CODE_BG,
+        });
+        let first = out.items.len();
         out.items.push(Item::Text(Box::new(TextItem {
             x: x + pad,
             y: y + pad,
@@ -1082,30 +1094,18 @@ impl Ctx<'_> {
             }),
             paragraph,
             ops,
-            scrolls: true,
+            scrolls: !wrap,
         })));
-        out.items.insert(
-            first,
-            Item::Fill {
-                x,
+        if !wrap {
+            out.regions.push(Region {
+                items: first..out.items.len(),
+                x: x + pad,
                 y,
-                w: width,
+                w: inner,
                 h,
-                brush: brush::CODE_BG,
-            },
-        );
-        let content_w = match &out.items[first + 1] {
-            Item::Text(t) => t.paragraph.width,
-            _ => 0.0,
-        };
-        out.regions.push(Region {
-            items: first + 1..out.items.len(),
-            x: x + pad,
-            y,
-            w: width - 2.0 * pad,
-            h,
-            content_w,
-        });
+                content_w,
+            });
+        }
         h
     }
 
@@ -1512,9 +1512,13 @@ pub fn estimate_height(unit: &LayoutUnit, width: f32, zoom: f32) -> f32 {
     let gap = GAP * zoom;
     match &unit.block.kind {
         BlockKind::Code { text, .. } => {
-            text.lines().count().max(1) as f32 * CODE_SIZE * LINE_HEIGHT * zoom
-                + 2.0 * CODE_PAD * zoom
-                + gap
+            let padding = 2.0 * CODE_PAD * zoom;
+            let chars_per_line = (((width - padding) / (CODE_SIZE * 0.6 * zoom)) as usize).max(1);
+            let lines: usize = text
+                .lines()
+                .map(|line| line.chars().count().div_ceil(chars_per_line).max(1))
+                .sum();
+            lines.max(1) as f32 * CODE_SIZE * LINE_HEIGHT * zoom + padding + gap
         }
         BlockKind::Math { latex } => latex.lines().count().max(1) as f32 * line * 1.5 + gap,
         BlockKind::Rule => 2.0 * gap,

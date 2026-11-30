@@ -691,13 +691,53 @@ fn hit_test_below_the_end_picks_the_last_text() {
     });
 }
 
-/// Keyboard selection inside a sideways-scrolled code block, and across a block with no
-/// text.
-fn keyboard_selection_in_scrolled_code_and_across_rules() {
+fn text_fence_wraps_at_the_column_width() {
+    use mdt_app::reader::block::Item;
+    use mdt_app::reader::view::Selection;
+    let mut cx = headless();
+    let code = format!(
+        "    a plain text line with enough words to wrap in a narrow preview\n{}\nlast line",
+        "0123456789".repeat(10)
+    );
+    let doc = format!("```text\n{code}\n```\n");
+    let mut reader = Reader::new(mdt_markdown::parse(&doc), 1.0);
+    cx.update(|app| {
+        let fonts = fonts(app);
+        let mut fonts = fonts.borrow_mut();
+        for (width, wraps) in [(1000.0, false), (240.0, true)] {
+            reader.resize(width, 800.0);
+            let units = reader.prepare(&mut fonts, app);
+            let layout = &units[0].1;
+            let [Item::Fill { w, .. }, Item::Text(text)] = layout.items.as_slice() else {
+                panic!("expected the code text and background");
+            };
+            assert_eq!(text.paragraph.layout.len() > code.lines().count(), wraps);
+            assert!(text.paragraph.width <= w - 2.0 * text.x);
+            assert!(layout.regions.is_empty());
+            let anchor = reader
+                .hit_test_doc(&mut fonts, app, 0.0, f64::from(text.y + 1.0))
+                .unwrap();
+            let focus = reader
+                .hit_test_doc(
+                    &mut fonts,
+                    app,
+                    *w,
+                    f64::from(text.y + text.paragraph.height - 1.0),
+                )
+                .unwrap();
+            reader.selection = Some(Selection { anchor, focus });
+            assert_eq!(reader.selected_text(&mut fonts, app, &doc), code);
+        }
+    });
+}
+
+/// Keyboard selection inside sideways-scrolled front matter, and across a block with
+/// no text.
+fn keyboard_selection_in_scrolled_front_matter_and_across_rules() {
     use mdt_app::reader::view::{Direction, Pos, Selection};
     let mut cx = headless();
     let line = "0123456789".repeat(10);
-    let doc = format!("```\n{line}\n{line}\n```\n\nPara one\n\n---\n\nPara two\n");
+    let doc = format!("---\n{line}\n{line}\n---\n\nPara one\n\n---\n\nPara two\n");
     let mut reader = Reader::new(mdt_markdown::parse(&doc), 1.0);
     reader.resize(600.0, 800.0);
     cx.update(|app| {
@@ -921,7 +961,7 @@ fn remote_image_placeholder_moves_with_its_table() {
 fn main() {
     // `cargo test --test reader -- <part of a name>` runs only the matching tests.
     let filter = std::env::args().skip(1).find(|a| !a.starts_with('-'));
-    let tests: [(&str, fn()); 20] = [
+    let tests: [(&str, fn()); 21] = [
         (
             "landed_highlighting_keeps_other_layouts",
             landed_highlighting_keeps_other_layouts,
@@ -956,8 +996,12 @@ fn main() {
             hit_test_below_the_end_picks_the_last_text,
         ),
         (
-            "keyboard_selection_in_scrolled_code_and_across_rules",
-            keyboard_selection_in_scrolled_code_and_across_rules,
+            "text_fence_wraps_at_the_column_width",
+            text_fence_wraps_at_the_column_width,
+        ),
+        (
+            "keyboard_selection_in_scrolled_front_matter_and_across_rules",
+            keyboard_selection_in_scrolled_front_matter_and_across_rules,
         ),
         (
             "zoom_keeps_the_top_block_in_place",

@@ -49,7 +49,7 @@ Body text with *emphasis*, **strong**, ~~strikethrough~~, `inline code`, a [link
 
 ```rust
 fn main() {
-    println!("hello, world"); // a code block wider than the narrow column so that it scrolls horizontally
+    println!("hello, world"); // a long code line that wraps when the reader column is too narrow
 }
 ```
 

@@ -9,7 +9,8 @@ pub mod paint;
 pub use cache::{CacheKey, LayoutCache};
 pub use fonts::{FontRegistry, GpuiFonts, Role};
 pub use layout::{
-    BaseStyle, InlineBoxSpec, OBJECT_CHAR, Paragraph, StyleRun, layout_cell, layout_paragraph,
+    BaseStyle, InlineBoxSpec, OBJECT_CHAR, Paragraph, StyleRun, layout_cell, layout_code,
+    layout_paragraph,
 };
 pub use paint::{
     Brush, PaintOp, Rect, paint, paint_ops, ranges_rects, selection_rects, visible_bytes,

@@ -25,6 +25,8 @@ Whole number from 50 to 300, in percent. Cmd/Ctrl+Plus, Cmd/Ctrl+Minus and Cmd/C
 
 `true` or `false`. Wraps long lines in the source editor at the window width. Default: `true`.
 
+In Reader and the Split preview, code blocks wrap at the available width automatically.
+
 ## cursor_blink
 
 `true` or `false`. Default: `true`.

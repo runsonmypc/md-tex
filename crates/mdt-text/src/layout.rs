@@ -85,6 +85,18 @@ pub fn layout_paragraph(
     build(fonts, lcx, text, base, runs, boxes, max_width, false)
 }
 
+/// A code block that wraps at the available width, including inside long tokens.
+pub fn layout_code(
+    fonts: &mut FontRegistry,
+    lcx: &mut LayoutContext<Brush>,
+    text: &str,
+    base: BaseStyle,
+    runs: &[StyleRun],
+    max_width: f32,
+) -> Paragraph {
+    build(fonts, lcx, text, base, runs, &[], max_width, true)
+}
+
 /// A table cell: laid out on one line, ready to measure (`content_widths`) and to break
 /// again at its column's width (`rebreak`). A word longer than the column breaks inside
 /// itself, but the min-content width stays the widest whole word.

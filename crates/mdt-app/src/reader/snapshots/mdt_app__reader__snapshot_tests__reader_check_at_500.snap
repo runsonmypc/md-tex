@@ -85,10 +85,9 @@ unit Table height 404.0
   text (209.5,259.0) 247.4x120.0 [0..30, 30..61, 61..90, 90..121, 121..142]
   fill (0.0,387.0) 468.0x1.0 brush 5
   region items 0..12 468.0 wide, content 468.0
-unit Code height 103.0
-  fill (0.0,0.0) 468.0x87.0 brush 4
-  text (12.0,12.0) 893.4x63.0 scrolls [0..12, 12..119, 119..120]
-  region items 1..2 444.0 wide, content 893.4
+unit Code height 124.0
+  fill (0.0,0.0) 468.0x108.0 brush 4
+  text (12.0,12.0) 413.0x84.0 [0..12, 12..62, 62..110, 110..111]
 unit Heading height 53.0
   text (0.0,0.0) 250.3x30.0 [0..19]
   fill (0.0,36.0) 468.0x1.0 brush 5
