@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+
+- Long lines in code blocks, including `text` fences, now wrap in Reader and Split preview. Copying preserves the original line breaks and indentation.
+- Fixes incremental Markdown parsing around blank lines.
+
 ## 1.0.1
 
 - Fixes a crash on some malformed Markdown (a link definition in a quoted list after a setext heading), from pulldown-cmark 0.13.6.
